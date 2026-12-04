@@ -839,3 +839,14 @@ const biomes = <Biome>[
 const animalSprites = {'serpent', 'lion', 'camel', 'sheep'};
 
 const biomeLength = 1000.0;
+
+/// Shown when a run ends. King James Version (public domain) only.
+const raceVerses = <(String, String)>[
+  ('Let us run with patience the race that is set before us.', 'Hebrews 12:1'),
+  ('So run, that ye may obtain.', '1 Corinthians 9:24'),
+  ('They shall run, and not be weary; and they shall walk, and not faint.', 'Isaiah 40:31'),
+  ('I press toward the mark for the prize of the high calling of God in Christ Jesus.', 'Philippians 3:14'),
+  ('I have fought a good fight, I have finished my course, I have kept the faith.', '2 Timothy 4:7'),
+  ('For a just man falleth seven times, and riseth up again.', 'Proverbs 24:16'),
+  ('I will run the way of thy commandments, when thou shalt enlarge my heart.', 'Psalm 119:32'),
+];

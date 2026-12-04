@@ -5,6 +5,7 @@ import 'screens/game_screen.dart';
 import 'screens/gifts_screen.dart';
 import 'screens/hall_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'store.dart';
 import 'ui.dart';
 
@@ -35,7 +36,8 @@ class NarrowWay extends StatelessWidget {
         'game' => const GameScreen(),
         'hall' => const HallScreen(),
         'gifts' => const GiftsScreen(),
-        _ => const HomeScreen(),
+        'onboard' => const OnboardingScreen(),
+        _ => Store.i.onboarded ? const HomeScreen() : const OnboardingScreen(),
       },
     );
   }

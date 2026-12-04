@@ -555,6 +555,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     final canRise = w.manna + Store.i.manna >= cost && w.rises < 3;
     final best = max(Store.i.best, w.score.floor());
     final isBest = w.score.floor() >= best && w.score > Store.i.best;
+    final verse = raceVerses[(Store.i.runs + w.rises) % raceVerses.length];
     return Positioned.fill(
       child: Container(
         color: const Color(0xB30C0818),
@@ -615,10 +616,10 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
                 ],
               ),
               const SizedBox(height: 16),
-              const Text(
-                '"Though the righteous fall seven times, they rise again."\nProverbs 24:16',
+              Text(
+                '"${verse.$1}"\n${verse.$2} (KJV)',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: faint, fontSize: 12, fontStyle: FontStyle.italic, height: 1.4),
+                style: const TextStyle(color: faint, fontSize: 12, fontStyle: FontStyle.italic, height: 1.4),
               ),
             ],
           ),

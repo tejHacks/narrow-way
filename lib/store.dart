@@ -15,6 +15,7 @@ class Store extends ChangeNotifier {
   int farthest = 0;
   Set<String> unlocked = {'adam'};
   String selected = 'adam';
+  bool onboarded = false;
 
   static const devManna = int.fromEnvironment('DEV_MANNA');
   static const devUnlock = String.fromEnvironment('DEV_UNLOCK');
@@ -32,6 +33,8 @@ class Store extends ChangeNotifier {
       'adam',
     };
     selected = p.getString('selected') ?? 'adam';
+    // Players from before onboarding existed have already run, so skip it for them.
+    onboarded = p.getBool('onboarded') ?? (p.getInt('runs') ?? 0) > 0;
     if (devManna > 0) manna = devManna;
     if (devUnlock.isNotEmpty) unlocked.addAll(devUnlock == 'all' ? runners.map((r) => r.id) : devUnlock.split(','));
     if (devRunner.isNotEmpty) {
@@ -70,6 +73,12 @@ class Store extends ChangeNotifier {
     return record;
   }
 
+  void finishOnboarding() {
+    if (onboarded) return;
+    onboarded = true;
+    _save();
+  }
+
   void spend(int n) {
     manna = (manna - n).clamp(0, 1 << 31);
     _save();
@@ -85,5 +94,6 @@ class Store extends ChangeNotifier {
     p.setInt('farthest', farthest);
     p.setStringList('unlocked', unlocked.toList());
     p.setString('selected', selected);
+    p.setBool('onboarded', onboarded);
   }
 }

@@ -8,6 +8,7 @@ import '../ui.dart';
 import 'game_screen.dart';
 import 'gifts_screen.dart';
 import 'hall_screen.dart';
+import 'onboarding_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -82,12 +83,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       body: Stack(
         children: [
           Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 230 + pad.bottom,
-          child: RepaintBoundary(child: CustomPaint(painter: GamePainter(demo, frame))),
-        ),
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 230 + pad.bottom,
+            child: RepaintBoundary(child: CustomPaint(painter: GamePainter(demo, frame))),
+          ),
           Positioned.fill(
             child: DecoratedBox(
               decoration: const BoxDecoration(
@@ -107,6 +108,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             child: Row(
               children: [
                 MannaPill(s.manna),
+                const SizedBox(width: 8),
+                IconButton(
+                  tooltip: 'How to play',
+                  onPressed: () => _go(const OnboardingScreen(replay: true)),
+                  icon: const Icon(Icons.help_outline_rounded, color: cream, size: 24),
+                  style: IconButton.styleFrom(backgroundColor: const Color(0x66000000)),
+                ),
                 const Spacer(),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
