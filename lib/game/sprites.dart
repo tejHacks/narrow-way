@@ -803,8 +803,133 @@ void drawObstacle(Canvas c, String sprite, double t, {double phase = 0}) {
         oval(c, 0.05, -1.3, 0.035, 0.035, fillP(const Color(0xFF111111)));
         c.restore();
       }
+    case 'spear' || 'spearHigh':
+      final y = sprite == 'spear' ? -0.95 : -1.45;
+      for (var i = 0; i < 3; i++) {
+        c.drawLine(Offset(-0.5 + i * 0.4, y - 0.2 + i * 0.12), Offset(-0.5 + i * 0.4, y - 0.6 + i * 0.12),
+            strokeP(alpha(const Color(0xFFFFFFFF), 0.5), 0.03));
+      }
+      c.drawLine(Offset(-0.85, y + 0.08), Offset(0.7, y - 0.08), strokeP(const Color(0xFF6B4423), 0.09));
+      c.drawPath(
+          Path()
+            ..moveTo(0.65, y - 0.16)
+            ..lineTo(1.05, y - 0.12)
+            ..lineTo(0.65, y + 0.02)
+            ..close(),
+          fillP(const Color(0xFFB0B7BF)));
+      c.drawLine(Offset(-0.85, y + 0.08), Offset(-0.7, y + 0.07), strokeP(const Color(0xFFC9A13B), 0.12));
     default:
       oval(c, 0, -0.4, 1.0, 0.8, fillP(const Color(0xFF8D877E)));
+  }
+}
+
+/// The giant of Gath, facing you. fall goes 0..1 as he topples backwards.
+void drawGoliath(Canvas c, double t, {bool throwing = false, double fall = 0}) {
+  const bronze = Color(0xFFB0803A);
+  c.save();
+  if (fall > 0) {
+    c.translate(0, -0.1 * fall);
+    c.scale(1 + fall * 0.15, max(0.08, cos(fall * pi / 2)));
+  }
+  final look = const Look(
+    robe: Color(0xFF7A3B2E),
+    sash: bronze,
+    hair: Color(0xFF1F140D),
+    skin: Color(0xFFA86F48),
+  );
+  drawFigure(c, look, front: true, t: t);
+  // Scale armour.
+  for (var row = 0; row < 4; row++) {
+    for (var k = 0; k < 5; k++) {
+      final x = -0.22 + k * 0.11 + (row.isOdd ? 0.055 : 0);
+      if (x > 0.24) continue;
+      c.drawArc(Rect.fromCenter(center: Offset(x, -1.28 + row * 0.1), width: 0.11, height: 0.1), 0, pi, false,
+          strokeP(dark(bronze, 0.1), 0.025));
+    }
+  }
+  // Bronze helmet with a crest.
+  c.drawArc(Rect.fromCenter(center: const Offset(0, -1.6), width: 0.46, height: 0.4), pi, pi, true, fillP(bronze));
+  c.drawRect(const Rect.fromLTRB(-0.25, -1.61, 0.25, -1.56), fillP(dark(bronze, 0.2)));
+  c.drawRect(const Rect.fromLTRB(-0.025, -1.6, 0.025, -1.42), fillP(dark(bronze, 0.15)));
+  for (var i = 0; i < 7; i++) {
+    oval(c, -0.15 + i * 0.05, -1.86 - sin(i / 6 * pi) * 0.06, 0.07, 0.12, fillP(const Color(0xFFB8322D)));
+  }
+  // Angry brows.
+  c.drawLine(const Offset(-0.11, -1.58), const Offset(-0.03, -1.55), strokeP(const Color(0xFF1F140D), 0.03));
+  c.drawLine(const Offset(0.11, -1.58), const Offset(0.03, -1.55), strokeP(const Color(0xFF1F140D), 0.03));
+  // Shield and spear.
+  oval(c, -0.42, -0.95, 0.42, 0.62, fillP(bronze));
+  oval(c, -0.42, -0.95, 0.42, 0.62, strokeP(dark(bronze, 0.3), 0.03));
+  oval(c, -0.42, -0.95, 0.1, 0.12, fillP(light(bronze, 0.3)));
+  final arm = throwing ? const Offset(0.42, -1.75) : const Offset(0.36, -0.88);
+  c.drawLine(const Offset(0.22, -1.27), arm, strokeP(const Color(0xFF7A3B2E), 0.13));
+  c.drawLine(arm + const Offset(0, 0.8), arm + const Offset(0.05, -1.1), strokeP(const Color(0xFF5A3A22), 0.07));
+  c.drawPath(
+      Path()
+        ..moveTo(arm.dx - 0.04, arm.dy - 1.05)
+        ..lineTo(arm.dx + 0.05, arm.dy - 1.35)
+        ..lineTo(arm.dx + 0.14, arm.dy - 1.05)
+        ..close(),
+      fillP(const Color(0xFFB0B7BF)));
+  c.restore();
+  if (fall > 0.6) {
+    for (var i = 0; i < 6; i++) {
+      oval(c, -0.8 + i * 0.32, -0.15, 0.5, 0.3, fillP(alpha(const Color(0xFFD9C4A0), (1 - fall) * 2.5 * 0.6)));
+    }
+  }
+}
+
+/// One of Pharaoh's chariots, seen from behind as it chases you.
+void drawArmyChariot(Canvas c, double t, double phase) {
+  const horse = Color(0xFF5A3420);
+  // Horses ahead of the chariot (further away, so higher and smaller).
+  for (final x in const [-0.25, 0.25]) {
+    c.save();
+    c.translate(x, -0.55 + sin(phase + x * 3) * 0.04);
+    c.scale(0.7);
+    for (var i = 0; i < 2; i++) {
+      final lx = i == 0 ? -0.1 : 0.1;
+      c.drawLine(Offset(lx, -0.5), Offset(lx, -max(0.0, sin(phase + i * 2)) * 0.2), strokeP(dark(horse, 0.1), 0.08));
+    }
+    oval(c, 0, -0.75, 0.42, 0.55, fillP(horse));
+    oval(c, 0, -1.2, 0.22, 0.4, fillP(dark(horse, 0.1)));
+    c.drawLine(const Offset(0, -0.55), Offset(sin(phase) * 0.08, -0.25), strokeP(const Color(0xFF2A1A10), 0.06));
+    c.restore();
+  }
+  // Wheels and body.
+  for (final x in const [-0.55, 0.55]) {
+    oval(c, x, -0.38, 0.16, 0.76, fillP(const Color(0xFF3A2A1C)));
+    c.drawLine(Offset(x, -0.75), Offset(x, 0), strokeP(const Color(0xFFC9A13B), 0.03));
+  }
+  c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTRB(-0.5, -1.0, 0.5, -0.35), const Radius.circular(0.05)),
+      fillP(const Color(0xFFC9A13B)));
+  c.drawRect(const Rect.fromLTRB(-0.5, -0.62, 0.5, -0.55), fillP(const Color(0xFF2F4F8A)));
+  // Soldier: white kilt, striped headdress, spear raised.
+  c.drawRect(const Rect.fromLTRB(-0.2, -1.55, 0.2, -1.0), fillP(const Color(0xFFF1E6D0)));
+  oval(c, 0, -1.72, 0.32, 0.32, fillP(const Color(0xFF8C5A3A)));
+  final nemes = Path()
+    ..moveTo(-0.2, -1.85)
+    ..lineTo(0.2, -1.85)
+    ..lineTo(0.26, -1.45)
+    ..lineTo(-0.26, -1.45)
+    ..close();
+  c.drawPath(nemes, fillP(const Color(0xFF2F4F8A)));
+  for (var i = 0; i < 4; i++) {
+    c.drawLine(Offset(-0.22, -1.8 + i * 0.1), Offset(0.22, -1.8 + i * 0.1), strokeP(const Color(0xFFE2B84F), 0.03));
+  }
+  final sway = sin(t * 6) * 0.05;
+  c.drawLine(Offset(0.25, -1.3), Offset(0.4 + sway, -2.4), strokeP(const Color(0xFF6B4423), 0.05));
+  c.drawPath(
+      Path()
+        ..moveTo(0.36 + sway, -2.35)
+        ..lineTo(0.42 + sway, -2.6)
+        ..lineTo(0.48 + sway, -2.35)
+        ..close(),
+      fillP(const Color(0xFFB0B7BF)));
+  // Dust.
+  for (var i = 0; i < 5; i++) {
+    final k = (t * 2 + i / 5) % 1;
+    oval(c, -0.6 + i * 0.3, -0.1 - k * 0.3, 0.3 + k * 0.5, 0.2 + k * 0.3, fillP(alpha(const Color(0xFFD9C4A0), 0.5 * (1 - k))));
   }
 }
 

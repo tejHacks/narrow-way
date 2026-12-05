@@ -33,6 +33,10 @@ class Tutorial {
     world.nextGift = 1e9;
     world.nextMeet = 1e9;
     world.nextQuest = 1e9;
+    world.nextGiant = 1e9;
+    world.stumbles = false; // no army while you're learning
+    world.chase = 0;
+    world.chaseShow = 0;
     _gap = 1.6; // a short run-up before the first lesson
   }
 

@@ -8,6 +8,8 @@ World fresh([String id = 'adam', int seed = 1]) {
   w.nextGift = 1e9;
   w.nextMeet = 1e9;
   w.nextQuest = 1e9;
+  w.nextGiant = 1e9;
+  w.chase = 0;
   return w;
 }
 
@@ -44,12 +46,12 @@ void main() {
     }
   });
 
-  test('jumping clears a rock, standing does not', () {
+  test('jumping clears a rock, running into a wall ends the run', () {
     final w = fresh();
-    w.obstacles.add(Obstacle(0, 6, ObKind.low, 'rock'));
+    w.obstacles.add(Obstacle(0, 6, ObKind.wall, 'wall'));
     run(w, 1);
     expect(w.over, isTrue);
-    expect(w.fellTo, 'rock');
+    expect(w.fellTo, 'wall');
 
     final j = fresh();
     j.obstacles.add(Obstacle(0, 6, ObKind.low, 'rock'));
@@ -174,5 +176,107 @@ void main() {
     // ignore: avoid_print
     print('autopilot average: ${(total / 8).round()} cubits');
     expect(total / 8, greaterThan(1500));
+  });
+
+  test('tripping on a rock brings the army; a second trip and they catch you', () {
+    final w = fresh();
+    w.obstacles.add(Obstacle(0, 6, ObKind.low, 'rock'));
+    run(w, 1);
+    expect(w.over, isFalse);
+    expect(w.chase, greaterThan(0));
+    expect(w.events, contains('chase'));
+    w.obstacles.add(Obstacle(0, w.distance + 8, ObKind.low, 'rock'));
+    run(w, 1.5);
+    expect(w.over, isTrue);
+    expect(w.fellTo, 'army');
+  });
+
+  test('the army drops back after five seconds', () {
+    final w = fresh();
+    w.obstacles.add(Obstacle(0, 6, ObKind.low, 'rock'));
+    run(w, 6.5);
+    expect(w.chase, 0);
+    w.obstacles.add(Obstacle(0, w.distance + 8, ObKind.low, 'rock'));
+    run(w, 1.5);
+    expect(w.over, isFalse);
+  });
+
+  test('clipping a wall from the side is a stumble and puts you back', () {
+    final w = fresh();
+    w.obstacles.add(Obstacle(1, 3.5, ObKind.wall, 'cart'));
+    run(w, 0.15);
+    w.right();
+    run(w, 0.5);
+    expect(w.over, isFalse);
+    expect(w.chase, greaterThan(0));
+    expect(w.lane, 0);
+  });
+
+  test('Goliath throws three spears, then falls to one stone', () {
+    final w = fresh();
+    w.nextGiant = 0;
+    var collected = false;
+    for (var i = 0; i < 60 * 30 && !w.over; i++) {
+      // Stay out of the warned lane, and run to the stone when it appears.
+      final g = w.giant;
+      if (g != null && g.warn > 0 && g.warnLane == w.lane) {
+        w.lane = w.lane == 1 ? 0 : w.lane + 1;
+      }
+      for (final p in w.pickups) {
+        if (p.kind == PickKind.sling) {
+          w.lane = p.lane.round();
+          collected = true;
+        }
+      }
+      w.update(1 / 60);
+      if (w.giant == null && collected) break;
+    }
+    expect(w.over, isFalse);
+    expect(w.giant, isNull);
+    expect(w.manna, greaterThanOrEqualTo(100));
+  });
+
+  test("David's sling fells Goliath at once", () {
+    final w = fresh('david');
+    w.nextGiant = 0;
+    run(w, 1);
+    expect(w.giant, isNotNull);
+    w.apply(w.runner.power, source: 'David', own: true);
+    expect(w.giant!.down, isTrue);
+    run(w, 4);
+    expect(w.giant, isNull);
+  });
+
+  test('no rows spawn while Goliath is on the road', () {
+    final w = fresh();
+    w.nextRow = 0;
+    w.nextGiant = 0;
+    run(w, 0.1);
+    final before = w.obstacles.where((o) => !o.sprite.startsWith('spear')).length;
+    run(w, 1.5);
+    final after = w.obstacles.where((o) => !o.sprite.startsWith('spear')).length;
+    expect(after, lessThanOrEqualTo(before));
+  });
+
+  test('manna in a row builds a streak that climbs the scale', () {
+    final w = fresh();
+    for (var i = 0; i < 6; i++) {
+      w.pickups.add(Pickup(0, 3.0 + i * 2.2, 0.6, PickKind.manna));
+    }
+    final heard = <String>[];
+    for (var i = 0; i < 90; i++) {
+      w.update(1 / 60);
+      heard.addAll(w.events.where((e) => e.startsWith('manna:')));
+      w.events.clear();
+    }
+    expect(heard, ['manna:0', 'manna:1', 'manna:2', 'manna:3', 'manna:4', 'manna:5']);
+    expect(w.combo, 6);
+  });
+
+  test('the Red Sea closes in at the end and speeds you up', () {
+    final w = fresh();
+    w.distance = 2000 + 760;
+    expect(w.seaClosing, isTrue);
+    expect(w.boost, closeTo(1.1, 0.001));
   });
 }

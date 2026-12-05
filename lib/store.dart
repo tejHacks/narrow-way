@@ -15,6 +15,8 @@ class Store extends ChangeNotifier {
   int farthest = 0;
   Set<String> unlocked = {'adam'};
   String selected = 'adam';
+  bool sound = true;
+  bool music = true;
   bool onboarded = false;
 
   static const devManna = int.fromEnvironment('DEV_MANNA');
@@ -33,6 +35,8 @@ class Store extends ChangeNotifier {
       'adam',
     };
     selected = p.getString('selected') ?? 'adam';
+    sound = p.getBool('sound') ?? true;
+    music = p.getBool('music') ?? true;
     // Players from before onboarding existed have already run, so skip it for them.
     onboarded = p.getBool('onboarded') ?? (p.getInt('runs') ?? 0) > 0;
     if (devManna > 0) manna = devManna;
@@ -79,6 +83,16 @@ class Store extends ChangeNotifier {
     _save();
   }
 
+  void toggleSound() {
+    sound = !sound;
+    _save();
+  }
+
+  void toggleMusic() {
+    music = !music;
+    _save();
+  }
+
   void spend(int n) {
     manna = (manna - n).clamp(0, 1 << 31);
     _save();
@@ -94,6 +108,8 @@ class Store extends ChangeNotifier {
     p.setInt('farthest', farthest);
     p.setStringList('unlocked', unlocked.toList());
     p.setString('selected', selected);
+    p.setBool('sound', sound);
+    p.setBool('music', music);
     p.setBool('onboarded', onboarded);
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../audio.dart';
 import '../game/painter.dart';
 import '../game/world.dart';
 import '../store.dart';
@@ -113,6 +114,23 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   tooltip: 'How to play',
                   onPressed: () => _go(const OnboardingScreen(replay: true)),
                   icon: const Icon(Icons.help_outline_rounded, color: cream, size: 24),
+                  style: IconButton.styleFrom(backgroundColor: const Color(0x66000000)),
+                ),
+                const SizedBox(width: 4),
+                IconButton(
+                  tooltip: 'Sound',
+                  onPressed: s.toggleSound,
+                  icon: Icon(s.sound ? Icons.volume_up_rounded : Icons.volume_off_rounded, color: cream, size: 22),
+                  style: IconButton.styleFrom(backgroundColor: const Color(0x66000000)),
+                ),
+                const SizedBox(width: 4),
+                IconButton(
+                  tooltip: 'Music',
+                  onPressed: () {
+                    s.toggleMusic();
+                    Audio.i.syncMusic();
+                  },
+                  icon: Icon(s.music ? Icons.music_note_rounded : Icons.music_off_rounded, color: cream, size: 22),
                   style: IconButton.styleFrom(backgroundColor: const Color(0x66000000)),
                 ),
                 const Spacer(),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'audio.dart';
 import 'screens/game_screen.dart';
 import 'screens/gifts_screen.dart';
 import 'screens/hall_screen.dart';
@@ -16,6 +17,7 @@ Future<void> main() async {
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
   await Store.i.load();
+  Audio.i.init();
   runApp(const NarrowWay());
 }
 

@@ -54,6 +54,15 @@ class GamePainter extends CustomPainter {
       final m = w.shake * 14;
       canvas.translate((_hash((w.time * 60).floor()) - 0.5) * m, (_hash((w.time * 60).floor() + 7) - 0.5) * m);
     }
+    // Lean into lane changes.
+    final tilt = (w.x - w.lane) * 0.045;
+    if (tilt.abs() > 0.001) {
+      final pivot = Offset(size.width / 2, size.height * 0.6);
+      canvas.translate(pivot.dx, pivot.dy);
+      canvas.rotate(tilt);
+      canvas.scale(1 + tilt.abs() * 2.2);
+      canvas.translate(-pivot.dx, -pivot.dy);
+    }
 
     final bi = (w.distance ~/ biomeLength) % biomes.length;
     final b = biomes[bi];
@@ -591,6 +600,13 @@ class GamePainter extends CustomPainter {
             case PickKind.gift:
               _shadow(c, cam, p.lane, z, 0.7, 0.15);
               _place(c, cam, p.lane, z, p.h + bob * 2, 1, () => drawGift(c, p.gift!, t));
+            case PickKind.sling:
+              _shadow(c, cam, p.lane, z, 0.6, 0.15);
+              _place(c, cam, p.lane, z, p.h + bob * 2, 1.3, () {
+                oval(c, 0, 0, 1.3, 1.3, fillP(alpha(kGold, 0.25 + 0.15 * sin(t * 8))));
+                c.drawCircle(Offset.zero, 0.45, strokeP(alpha(kGold, 0.8), 0.05));
+                drawItem(c, QuestItem.stone, at: const Offset(0, 0.1), size: 1.4);
+              });
             case PickKind.item:
               _shadow(c, cam, p.lane, z, 0.6, 0.15);
               _place(c, cam, p.lane, z, p.h - 0.4 + bob, 1.1, () {
@@ -635,6 +651,42 @@ class GamePainter extends CustomPainter {
             });
           }),
         );
+      }
+    }
+    // Goliath, his spears, and the stone that brings him down.
+    final g = w.giant;
+    if (g != null) {
+      if (g.warn > 0) {
+        out.add(_Draw(g.z - 1, () {
+          final a = 0.25 + 0.2 * sin(t * 30);
+          _quad(c, cam, g.warnLane - 0.48, g.warnLane + 0.48, 1, g.z - 2, fillP(alpha(const Color(0xFFFF3B30), a)));
+        }));
+      }
+      out.add(_Draw(g.z, () {
+        final fade = 1 - g.fade;
+        if (fade < 1) c.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, fade));
+        _shadow(c, cam, 0, g.z, 4.4, 0.25);
+        _place(c, cam, 0, g.z, 0, 4.2, () => drawGoliath(c, t, throwing: g.warn > 0, fall: g.fall));
+        if (fade < 1) c.restore();
+      }));
+      if (g.phase == 'sling') {
+        final z = g.z * g.sling;
+        final h = (w.y + 1.5) + (6.6 - w.y - 1.5) * g.sling + sin(g.sling * pi) * 2;
+        out.add(_Draw(z, () => _place(c, cam, w.x * (1 - g.sling), z, h, 1, () {
+              c.drawCircle(Offset.zero, 0.16, fillP(const Color(0xFFB9B4AA)));
+              c.drawCircle(Offset.zero, 0.3, fillP(alpha(kGold, 0.35)));
+            })));
+      }
+    }
+    // Pharaoh's army behind you.
+    if (w.chaseShow > 0.02) {
+      final z = -1.45 - (1 - w.chaseShow) * 3.2;
+      for (final side in const [-1.0, 1.0]) {
+        final zz = z + (side > 0 ? 0.25 : 0);
+        out.add(_Draw(zz, () {
+          final bob = sin(t * 15 + side) * 0.05;
+          _place(c, cam, w.x + side * 1.05, zz, bob, 1.0, () => drawArmyChariot(c, t + side, w.phase * 1.4 + side));
+        }));
       }
     }
     // Animals running ahead (Noah), lions beside you (Daniel).
@@ -920,6 +972,30 @@ class GamePainter extends CustomPainter {
             drawManna(c, w.time + i);
         }
         c.restore();
+      }
+    }
+    if (w.seaClosing) {
+      final k = ((w.biomeT - 0.72) / 0.28).clamp(0.0, 1.0);
+      final top = size.height * (0.93 - 0.08 * k);
+      final wave = Path()..moveTo(0, size.height);
+      for (var x = 0.0; x <= size.width + 10; x += 10) {
+        wave.lineTo(x, top + sin(x / 26 + w.time * 9) * 9 + sin(x / 11 - w.time * 13) * 4);
+      }
+      wave
+        ..lineTo(size.width, size.height)
+        ..close();
+      c.drawPath(
+          wave,
+          Paint()
+            ..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [
+              Color(0xFFEAF8FF),
+              Color(0xFF6FB8E8),
+              Color(0xFF1F5F99),
+            ], stops: [0, 0.12, 1]).createShader(Rect.fromLTWH(0, top - 12, size.width, size.height - top + 12)));
+      for (var i = 0; i < 14; i++) {
+        final x = _hash(i * 3 + (w.time * 8).floor()) * size.width;
+        final y = top - 8 - _hash(i * 5 + (w.time * 8).floor()) * 40;
+        c.drawCircle(Offset(x, y), 3 + _hash(i) * 4, fillP(alpha(const Color(0xFFFFFFFF), 0.7)));
       }
     }
     if (w.flash > 0) {

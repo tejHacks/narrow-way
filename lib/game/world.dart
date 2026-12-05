@@ -19,7 +19,7 @@ class Obstacle {
   bool get animal => animalSprites.contains(sprite);
 }
 
-enum PickKind { manna, gift, item }
+enum PickKind { manna, gift, item, sling }
 
 class Pickup {
   double lane;
@@ -85,6 +85,22 @@ class Stone {
   Stone(this.fromLane, this.fromH, this.target);
 }
 
+/// Goliath: walks in, throws spears, falls to one stone.
+class Giant {
+  String phase = 'enter';
+  double t = 0;
+  double z = 75;
+  int thrown = 0;
+  double wait = 1;
+  double warn = 0;
+  int warnLane = 0;
+  bool warnHigh = false;
+  double sling = 0;
+  double fall = 0;
+  double fade = 0;
+  bool get down => phase == 'sling' || phase == 'fall' || phase == 'gone';
+}
+
 const zView = 75.0;
 const mannaToCharge = 45;
 const kGold = Color(0xFFF2C94C);
@@ -120,6 +136,19 @@ class World {
   int rises = 0;
   String? fellTo;
   int jumps = 0, slides = 0, dodges = 0, mannaCount = 0;
+
+  // Pharaoh's army: right behind you at the start, and again after a stumble.
+  /// Off in the tutorial: every hit there is a plain fall.
+  bool stumbles = true;
+  double chase = 3.2;
+  double chaseShow = 1;
+  double stagger = 0;
+  int prevLane = 0;
+  int combo = 0;
+  double comboT = 9;
+  Giant? giant;
+  double nextGiant = 1500;
+  int seaWarned = -1;
 
   final obstacles = <Obstacle>[];
   final pickups = <Pickup>[];
@@ -171,7 +200,12 @@ class World {
 
   double get baseSpeed => 15 + 13 * (1 - exp(-distance / 3200));
 
-  double get boost {
+  /// The last stretch of the Red Sea: the water is coming down behind you.
+  bool get seaClosing => biome.side == 'sea' && biomeT > 0.72;
+
+  double get boost => _boost * (stagger > 0 ? 0.7 : 1.0) * (seaClosing ? 1.1 : 1.0);
+
+  double get _boost {
     if (has(Fx.chariot)) return 1.6;
     if (has(Fx.ride)) return 1.35;
     final g = effect(Fx.guard);
@@ -182,11 +216,13 @@ class World {
   // Controls.
   void left() {
     if (over) return;
+    prevLane = lane;
     lane = max(-1, lane - 1);
   }
 
   void right() {
     if (over) return;
+    prevLane = lane;
     lane = min(1, lane + 1);
   }
 
@@ -230,6 +266,8 @@ class World {
       banners.add(Notice(power.name, p.desc.isEmpty ? source : p.desc, color));
     }
 
+    if (own || line != null) events.add('fx:${power.fx.name}:${power.style}');
+
     if (timedFx.contains(power.fx)) {
       effects.removeWhere((e) => e.fx == power.fx);
       effects.add(Effect(power.fx, power.name, power.style, power.dur, power.value));
@@ -261,6 +299,11 @@ class World {
         shields += power.value.round();
       case Fx.sling:
         slingShots += power.value.round();
+        // David against Goliath: the first stone goes straight for the giant.
+        if (giant != null && !giant!.down) {
+          slingShots--;
+          slayGiant();
+        }
       case Fx.refill:
         meter = 1;
       case Fx.revive:
@@ -340,7 +383,7 @@ class World {
   };
 
   /// Called when a hit is not absorbed.
-  void hit(Obstacle o) {
+  void hit(Obstacle o, {bool caught = false}) {
     if (revives > 0 || (runner.id == 'paul' && !paulRose)) {
       if (revives > 0) {
         revives--;
@@ -349,6 +392,7 @@ class World {
       }
       destroy(o);
       clearAhead(20);
+      chase = 0;
       grace = 2;
       shake = 0.3;
       banners.add(Notice('Rise again!', 'Though you fall, you rise.', const Color(0xFF7CE38B)));
@@ -356,11 +400,32 @@ class World {
       return;
     }
     over = true;
-    fellTo = o.sprite;
+    fellTo = caught ? 'army' : o.sprite;
     shake = 0.5;
     flash = 0.4;
     flashColor = const Color(0xFFFF6B5A);
     events.add('over');
+  }
+
+  /// Tripped on something small or clipped a wall from the side: you live,
+  /// but Pharaoh's army closes in. Stumble again while they're close and
+  /// they catch you.
+  void stumble(Obstacle o, {bool side = false}) {
+    if (chase > 0) {
+      hit(o, caught: true);
+      return;
+    }
+    destroy(o);
+    if (side) lane = prevLane;
+    chase = 5;
+    stagger = 0.6;
+    grace = 0.8;
+    shake = 0.25;
+    combo = 0;
+    banners.add(Notice("Pharaoh's army!", "They're on your heels. Don't stumble again!", const Color(0xFFFF8A5A)));
+    events
+      ..add('stumble')
+      ..add('chase');
   }
 
   /// Paid continue from the game-over screen.
@@ -372,6 +437,7 @@ class World {
     y = 0;
     vy = 0;
     slide = 0;
+    chase = 0;
     fellTo = null;
   }
 
@@ -413,13 +479,33 @@ class World {
       vy -= 34 * dt;
       y += vy * dt;
       if (y <= 0) {
+        if (vy < -6) {
+          events.add('thud');
+          for (var i = 0; i < 8; i++) {
+            particles.add(Particle(x + (rnd.nextDouble() - 0.5) * 0.6, distance + 0.2, 0.05, (rnd.nextDouble() - 0.5) * 3,
+                rnd.nextDouble() * 2, rnd.nextDouble() * 2 + 0.5, 0.45, const Color(0xCCD9C4A0), 0.14));
+          }
+        }
         y = 0;
         vy = 0;
       }
     }
     slide = max(0, slide - dt);
     grace = max(0, grace - dt);
+    chase = max(0, chase - dt);
+    stagger = max(0, stagger - dt);
+    chaseShow += ((chase > 0 ? 1.0 : 0.0) - chaseShow) * min(1.0, dt * (chase > 0 ? 4 : 1.2));
+    comboT += dt;
+    if (comboT > 0.9) combo = 0;
 
+    final seg = distance ~/ biomeLength;
+    if (seaClosing && seaWarned != seg) {
+      seaWarned = seg;
+      banners.add(Notice('The sea is closing in!', 'Run!', const Color(0xFF8FD3FF)));
+      events.add('water');
+    }
+
+    runGiant(dt);
     spawn();
 
     for (final o in obstacles) {
@@ -475,7 +561,7 @@ class World {
     if (b != lastBiome) {
       lastBiome = b;
       banners.add(Notice(biomes[b].name, biomes[b].verse, const Color(0xFFFFFFFF), 3));
-      events.add('land');
+      events.add('newland');
     }
   }
 
@@ -488,6 +574,7 @@ class World {
         dodges++;
       }
       if (z.abs() > 0.55 || (o.lane - x).abs() > 0.55) continue;
+      final side = (o.lane - x).abs() > 0.3;
       final clear =
           flying ||
           switch (o.kind) {
@@ -509,6 +596,9 @@ class World {
         grace = 1.0;
         shake = 0.2;
         events.add('shield');
+      } else if (stumbles && (side || o.kind == ObKind.low)) {
+        stumble(o, side: side);
+        return;
       } else {
         hit(o);
         return;
@@ -537,14 +627,18 @@ class World {
         case PickKind.manna:
           manna += mannaMult;
           mannaCount++;
+          combo++;
+          comboT = 0;
           if (meter < 1) meter = min(1.0, meter + 1 / mannaToCharge);
           sparkle(p.lane, p.d, p.h, kGold);
-          events.add('manna');
+          events.add('manna:${min(combo - 1, 7)}');
         case PickKind.gift:
           final g = gifts[p.gift]!;
           apply(g.power, source: g.name, color: g.color);
           banners.last = Notice(g.name, g.desc, g.color);
           events.add('gift');
+        case PickKind.sling:
+          slayGiant();
         case PickKind.item:
           final q = quest;
           if (q != null && q.def.item == p.item) q.progress++;
@@ -575,6 +669,7 @@ class World {
   bool get _clearRoad => flying || has(Fx.part);
 
   void spawn() {
+    if (giant != null) return;
     while (nextRow < distance + zView) {
       makeRow(nextRow);
       var secs = 0.62 + rnd.nextDouble() * 0.48 - min(0.18, distance / 24000);
@@ -804,6 +899,105 @@ class World {
       quest = null;
       nextQuest = distance + 300;
     }
+  }
+
+  void runGiant(double dt) {
+    var g = giant;
+    if (g == null) {
+      if (distance >= nextGiant && !flying && !has(Fx.part)) {
+        g = giant = Giant();
+        obstacles.removeWhere((o) => o.d - distance > 16);
+        pickups.removeWhere((p) => p.d - distance > 16 && p.kind != PickKind.manna);
+        banners.add(Notice('Goliath!', 'Dodge his spears, then grab a stone.', const Color(0xFFFF8A5A), 3));
+        events.add('stomp');
+        shake = 0.3;
+      }
+      return;
+    }
+    g.t += dt;
+    switch (g.phase) {
+      case 'enter':
+        g.z += (22 - g.z) * min(1.0, dt * 1.6);
+        if ((g.t * 1.6).floor() != ((g.t - dt) * 1.6).floor()) {
+          events.add('stomp');
+          shake = max(shake, 0.15);
+        }
+        if (g.t > 2.4) {
+          g.phase = 'throw';
+          g.wait = 0.5;
+        }
+      case 'throw':
+        if (g.warn > 0) {
+          g.warn -= dt;
+          if (g.warn <= 0) {
+            obstacles.add(Obstacle(g.warnLane, distance + g.z - 3, g.warnHigh ? ObKind.high : ObKind.low,
+                g.warnHigh ? 'spearHigh' : 'spear',
+                speed: 18));
+            g.thrown++;
+            g.wait = max(0.8, 1.4 - g.thrown * 0.1);
+            events.add('spear');
+          }
+        } else if (g.thrown >= 3) {
+          if (!obstacles.any((o) => !o.dead && o.sprite.startsWith('spear'))) {
+            g.phase = 'stone';
+            pickups.add(Pickup((rnd.nextInt(3) - 1).toDouble(), distance + 24, 0.7, PickKind.sling));
+            banners.add(Notice('Grab the stone!', 'One smooth stone is all it takes.', kGold));
+          }
+        } else {
+          g.wait -= dt;
+          if (g.wait <= 0) {
+            g.warn = 0.75;
+            g.warnLane = rnd.nextDouble() < 0.6 ? lane : rnd.nextInt(3) - 1;
+            g.warnHigh = rnd.nextDouble() < 0.35;
+          }
+        }
+      case 'stone':
+        if (!pickups.any((p) => p.kind == PickKind.sling)) {
+          g.phase = 'throw';
+          g.thrown = 1;
+          g.wait = 0.8;
+          banners.add(Notice('Missed it!', 'He has more spears. Try again.', const Color(0xFFFF8A5A)));
+        }
+      case 'sling':
+        g.sling += dt * 1.8;
+        if (g.sling >= 1) {
+          g.phase = 'fall';
+          g.t = 0;
+          events.add('giantfall');
+          shake = 0.7;
+          flash = 0.3;
+          flashColor = const Color(0xFFFFFFFF);
+        }
+      case 'fall':
+        g.fall = min(1.0, g.t / 1.3);
+        if (g.t > 1.7) {
+          manna += 100;
+          banners.add(Notice('The giant falls!', '1 Samuel 17:49   +100 manna', kGold, 3));
+          events.add('fanfare');
+          g.phase = 'gone';
+          g.t = 0;
+        }
+      default:
+        g.fade = min(1.0, g.t / 0.8);
+        if (g.t > 0.8) {
+          giant = null;
+          nextRow = distance + 30;
+          nextGiant = distance + 3000 + rnd.nextDouble() * 1500;
+        }
+    }
+  }
+
+  void slayGiant() {
+    final g = giant;
+    if (g == null || g.down) return;
+    g.phase = 'sling';
+    g.sling = 0;
+    g.warn = 0;
+    // Mark rather than remove: this can run while collect() walks the list.
+    for (final p in pickups) {
+      if (p.kind == PickKind.sling) p.taken = true;
+    }
+    events.add('sling');
   }
 
   // A simple runner that plays by itself (home screen and demos).

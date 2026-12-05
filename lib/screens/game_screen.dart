@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../audio.dart';
 import '../game/data.dart';
 import '../game/painter.dart';
 import '../game/world.dart';
@@ -49,6 +50,9 @@ const fellNames = {
   'chariot': "Pharaoh's chariot",
   'pit': 'a pit',
   'puddle': 'deep water',
+  'army': "Pharaoh's army",
+  'spear': "Goliath's spear",
+  'spearHigh': "Goliath's spear",
 };
 
 class GameScreen extends StatefulWidget {
@@ -129,6 +133,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
       world.hit(o);
     }
     for (final e in world.events) {
+      _sound(e);
       switch (e) {
         case 'gift' || 'power' || 'helper' || 'questDone' || 'rise':
           HapticFeedback.mediumImpact();
@@ -139,6 +144,9 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
       }
     }
     world.events.clear();
+    final a = Audio.i;
+    a.musicRate((0.96 + world.speed / 28 * 0.1).clamp(0.96, 1.12));
+    a.musicVolume(paused ? 0.15 : (world.over ? 0.25 : 0.55));
     if (world.over) {
       overFor += dt;
     } else {
@@ -147,8 +155,77 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     frame.tick();
   }
 
+  void _sound(String e) {
+    final a = Audio.i;
+    if (e.startsWith('manna:')) {
+      a.play('ding${e.substring(6)}', volume: 0.45);
+      return;
+    }
+    if (e.startsWith('fx:')) {
+      final parts = e.split(':');
+      final fx = parts[1], style = parts[2];
+      final name = switch (style) {
+        'trumpet' || 'torch' => 'shofar',
+        'thunder' => 'thunder',
+        'lions' => 'roar',
+        'fish' => 'water',
+        _ => switch (fx) {
+          'part' => 'water',
+          'stampede' => 'roar',
+          'ride' || 'chariot' => 'hooves',
+          'revive' || 'refill' => 'rise',
+          _ => 'choir',
+        },
+      };
+      a.play(name, volume: 0.8);
+      if (fx == 'chariot') a.play('choir', volume: 0.6);
+      return;
+    }
+    switch (e) {
+      case 'jump':
+        a.play('jump', volume: 0.5);
+      case 'slide':
+        a.play('slide', volume: 0.5);
+      case 'thud':
+        a.play('land', volume: 0.4);
+      case 'stumble':
+        a.play('stumble');
+      case 'chase':
+        a.play('hooves', volume: 0.9);
+      case 'over':
+        a.play('crash');
+      case 'smash':
+        a.play('smash', volume: 0.7);
+      case 'shield':
+        a.play('clang', volume: 0.7);
+      case 'gift':
+        a.play('gift', volume: 0.8);
+      case 'helper' || 'quest' || 'newland':
+        a.play('harp', volume: 0.6);
+      case 'questDone' || 'fanfare':
+        a.play('fanfare', volume: 0.8);
+      case 'rise':
+        a.play('rise');
+      case 'sling':
+        a.play('sling');
+      case 'spear':
+        a.play('spear');
+      case 'stomp':
+        a.play('stomp');
+      case 'giantfall':
+        a.play('giantfall');
+      case 'water':
+        a.play('water');
+      case 'item':
+        a.play('ding7', volume: 0.5);
+    }
+  }
+
   @override
   void dispose() {
+    Audio.i
+      ..musicRate(1)
+      ..musicVolume(0.55);
     ticker.dispose();
     focus.dispose();
     _bank();
@@ -276,6 +353,19 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
                 children: [
                   MannaPill(w.manna),
                   const SizedBox(width: 6),
+                  if (w.combo >= 5)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: Text(
+                        '${w.combo} streak!',
+                        style: TextStyle(
+                          color: gold,
+                          fontSize: 14.0 + min(w.combo, 30) * 0.2,
+                          fontWeight: FontWeight.w900,
+                          shadows: const [Shadow(blurRadius: 6, color: Color(0xCC000000))],
+                        ),
+                      ),
+                    ),
                   if (w.mannaMult > 1)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
